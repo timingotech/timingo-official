@@ -22,6 +22,7 @@
   var LinkTracker = {
     config: {
       apiUrl: '',
+      eventPath: '/track/event',
       userEmail: null,
       leadId: null,
       campaignSource: 'website',
@@ -105,7 +106,7 @@
             event_name: form.getAttribute('id') || form.getAttribute('name') || 'form_submit',
             metadata: {
               action: form.getAttribute('action') || '',
-              method: form.getAttribute('method') || 'GET'
+              method: (form.getAttribute('data-tracking-method') || form.getAttribute('method') || 'GET').toUpperCase()
             }
           });
         }, false);
@@ -381,17 +382,22 @@
         }
       }
 
+      var endpoint = this.config.apiUrl + this.config.eventPath;
+      var queued = false;
       if (navigator.sendBeacon) {
         var blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
-        navigator.sendBeacon(this.config.apiUrl + '/track/event', blob);
-      } else {
-        fetch(this.config.apiUrl + '/track/event', {
+        try { queued = navigator.sendBeacon(endpoint, blob); } catch (e) { queued = false; }
+      }
+      if (!queued) {
+        fetch(endpoint, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json'
           },
           body: JSON.stringify(data),
           keepalive: true
+        }).then(function(response) {
+          if (!response.ok) throw new Error('Tracking service returned ' + response.status);
         }).catch(function(err) {
           console.warn('[LinkTracker] Failed to track:', err);
         });

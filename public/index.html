@@ -129,11 +129,12 @@
     <div id="root"></div>
     
     <!-- LinkTracker Analytics -->
-    <script src="https://timingotech.com/tracking.js"></script>
+    <script src="%PUBLIC_URL%/tracking.js"></script>
     <script>
       LinkTracker.init({
-        apiUrl: "https://leadgen-1087946781393.europe-west1.run.app",
-        userEmail: "team@timingotech.com",
+        apiUrl: window.location.origin,
+        eventPath: "/api/track-event",
+        userEmail: null,
         leadId: null,
         campaignSource: "website",
         campaignMedium: "organic",
