@@ -1,9 +1,11 @@
+import { useSiteContent } from '../siteContent';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { Users, Target, Brain, Mail, Globe, ChevronRight, Award, TrendingUp, Shield, Lightbulb, Heart, Rocket } from 'lucide-react';
 
 const About = () => {
+  const cmsPage = useSiteContent().pages?.['about'] || {};
   const [animateOnLoad, setAnimateOnLoad] = useState(false);
 
   useEffect(() => {
@@ -143,12 +145,12 @@ const About = () => {
       <section className="py-20 px-6 bg-gradient-to-br from-blue-900 via-purple-900 to-slate-900">
         <div className="max-w-7xl mx-auto text-center">
           <div className={`animate-on-scroll ${animateOnLoad ? 'show' : ''}`}>
-            <h1 className="text-5xl lg:text-6xl font-bold text-white mb-6">
+            <h1 className="text-5xl lg:text-6xl font-bold text-white mb-6">{cmsPage.title || <>
               About <span className="gradient-text">TimingoTech</span>
-            </h1>
-            <p className="text-xl text-white max-w-3xl mx-auto mb-8">
+            </>}</h1>
+            <p className="text-xl text-white max-w-3xl mx-auto mb-8">{cmsPage.description || <>
               We're a forward-thinking technology company dedicated to solving global challenges through innovative AI solutions, transforming industries and improving lives worldwide.
-            </p>
+            </>}</p>
             <div className="flex flex-wrap justify-center gap-4">
               <Link 
                 to="/projects" 

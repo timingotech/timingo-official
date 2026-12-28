@@ -1,4 +1,5 @@
 import { Resend } from 'resend';
+import { recordSubmission } from '../serverlib/site-submissions.js';
 import { escapeHtml, nl2br, getMailConfig } from './_security.js';
 
 export default async function handler(req, res) {
@@ -39,6 +40,7 @@ export default async function handler(req, res) {
   };
 
   try {
+    await recordSubmission('contact', { name, email, phone, company, service_interest, message });
     // Send to admin
     const adminResult = await resend.emails.send({
       from: `${fromName} Contact <${fromEmail}>`,

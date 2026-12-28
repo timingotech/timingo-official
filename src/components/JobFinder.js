@@ -1,3 +1,4 @@
+import { useSiteContent } from '../siteContent';
 import React, { useCallback, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import axios from 'axios';
@@ -332,6 +333,7 @@ function JobCard({ job }) {
 }
 
 function JobFinder() {
+  const cmsPage = useSiteContent().pages?.['jobs'] || {};
   const [filters, setFilters] = useState({
     keywords: '',
     industry: '',
@@ -421,8 +423,8 @@ function JobFinder() {
 
       <div className="mx-auto max-w-5xl">
         <div className="mb-8 text-center">
-          <h1 className="text-3xl font-bold text-gray-900 sm:text-4xl">Job Finder</h1>
-          <p className="mt-2 text-gray-600">Search recent postings across multiple job boards, filtered the way you like.</p>
+          <h1 className="text-3xl font-bold text-gray-900 sm:text-4xl">{cmsPage.title || <>Job Finder</>}</h1>
+          <p className="mt-2 text-gray-600">{cmsPage.description || <>Search recent postings across multiple job boards, filtered the way you like.</>}</p>
           <p className="mt-2 text-sm text-gray-500">
             Resume uploads are used only to suggest filters for this search and are sent to our AI provider for analysis when you choose to upload or paste one.
           </p>

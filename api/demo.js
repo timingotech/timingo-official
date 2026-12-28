@@ -1,4 +1,5 @@
 import { Resend } from 'resend';
+import { recordSubmission } from '../serverlib/site-submissions.js';
 import { escapeHtml, getMailConfig } from './_security.js';
 
 export default async function handler(req, res) {
@@ -34,6 +35,7 @@ export default async function handler(req, res) {
   };
 
   try {
+    await recordSubmission('demo', { name, email, phone, industry });
     const adminResult = await resend.emails.send({
       from: `TimingoFlow <${fromEmail}>`,
       to: adminEmail,

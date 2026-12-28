@@ -3,14 +3,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 const source = readFileSync(new URL('../api/library.js', import.meta.url), 'utf8')
-  .replace("import { createClient } from '@supabase/supabase-js';", 'const createClient = () => globalThis.libraryTestClient;');
+  .replace("import { createClient } from '@supabase/supabase-js';", 'const createClient = () => ({ storage: { from: () => ({ download: async () => ({ error: { statusCode: 404 } }) }) }, ...globalThis.libraryTestClient });')
+.replace('../serverlib/library-config.js', new URL('../serverlib/library-config.js', import.meta.url).href)
+  .replace('../serverlib/library-admin.js', new URL('../serverlib/library-admin.js', import.meta.url).href);
 const { default: handler } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 process.env.SUPABASE_URL = 'https://example.invalid';
 process.env.SUPABASE_SERVICE_KEY = 'test-only';
 process.env.RESEND_API_KEY = 'test-only';
-async function run(method, body = {}, token) {
+async function run(method, body = {}, token, query = {}) {
   const response = { statusCode: 200, setHeader() {}, status(value) { this.statusCode = value; return this; }, json(value) { this.body = value; return this; } };
-  await handler({ method, body, headers: token ? { authorization: `Bearer ${token}` } : {} }, response);
+  await handler({ method, body, query, headers: token ? { authorization: `Bearer ${token}` } : {} }, response);
   return response;
 }
 
@@ -79,9 +81,24 @@ test('saves bookmarks against the verified user, ignoring a supplied user ID', a
   assert.equal(saved.page, 12);
   assert.equal((await run('PUT', { page: 43 }, 'valid')).statusCode, 400);
 });
-test('deletes only the verified account', async () => {
+test('reader account deletion is handled through support and the admin panel', async () => {
   let deleted;
   globalThis.libraryTestClient = { auth: { getUser: async () => ({ data: { user: { id: 'verified-reader' } } }), admin: { deleteUser: async id => { deleted = id; return {}; } } } };
-  assert.equal((await run('DELETE', { user_id: 'another-reader' }, 'valid')).statusCode, 200);
-  assert.equal(deleted, 'verified-reader');
+  assert.equal((await run('DELETE', { user_id: 'another-reader' }, 'valid')).statusCode, 405);
+  assert.equal(deleted, undefined);
+});
+test('public settings do not expose editor identity or private records', async () => {
+  globalThis.libraryTestClient = { storage: { from: () => ({ download: async () => ({ data: new Blob([JSON.stringify({ updatedBy: 'private@example.com', updatedAt: 'today', announcement: 'Hello' })]) }) }) } };
+  const result = await run('GET', {}, undefined, { view: 'settings' });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.settings.announcement, 'Hello');
+  assert.equal(result.body.settings.updatedBy, undefined);
+});
+test('reader tokens and forged user metadata do not grant admin access', async () => {
+  globalThis.libraryTestClient = { auth: { getUser: async () => ({ data: { user: { id: 'reader', email: 'reader@example.com', email_confirmed_at: 'today', user_metadata: { library_admin: true } } } }) } };
+  assert.equal((await run('GET', {}, 'reader-token', { view: 'admin' })).statusCode, 403);
+});
+test('suspension blocks an already-issued reader token', async () => {
+  globalThis.libraryTestClient = { auth: { getUser: async () => ({ data: { user: { id: 'reader', app_metadata: { library_suspended: true } } } }) } };
+  assert.equal((await run('GET', {}, 'reader-token')).statusCode, 403);
 });

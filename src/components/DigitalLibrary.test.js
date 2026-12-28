@@ -29,6 +29,7 @@ test('email request leads to code entry, verification and the signed-in library'
   fireEvent.change(code, { target: { value: '12345678' } });
   fireEvent.click(screen.getByRole('button', { name: 'Verify code & open my library' }));
   expect(await screen.findByText('Welcome, Reader.')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Delete my account/ })).not.toBeInTheDocument();
   expect(JSON.parse(global.fetch.mock.calls[1][1].body)).toMatchObject({ action: 'verify-code', code: '12345678', email: 'reader@example.com', consent: true });
   expect(sessionStorage.getItem('timingo-library-session')).toBe('verified-session');
 });

@@ -1,3 +1,4 @@
+import { useSiteContent } from '../siteContent';
 import React, { useState } from 'react';
 import axios from 'axios';
 import { Link } from 'react-router-dom';
@@ -5,6 +6,8 @@ import { Mail, Phone, MapPin, ArrowRight, Linkedin, Twitter, Instagram, Facebook
 import InfoModal from './InfoModal';
 
 const Footer = () => {
+  const site = useSiteContent();
+  const supportEmail = site.supportEmail || 'team@timingotech.com';
   const currentYear = new Date().getFullYear();
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -16,7 +19,7 @@ const Footer = () => {
   const openModal = (name) => {
     setModalTitle(name);
     const emailLink = (
-      <a href="mailto:team@timingotech.com" className="text-blue-600 hover:underline">team@timingotech.com</a>
+      <a href={`mailto:${supportEmail}`} className="text-blue-600 hover:underline">{supportEmail}</a>
     );
 
     switch (name) {
@@ -165,10 +168,7 @@ const Footer = () => {
               </span>
             </div>
             
-            <p className="text-gray-400 mb-8 max-w-md leading-relaxed">
-              Pioneering precision with AI-driven solutions. We embrace tomorrow's challenges 
-              with today's cutting-edge technology, delivering innovation that transforms businesses globally.
-            </p>
+            <p className="text-gray-400 mb-8 max-w-md leading-relaxed">{site.footerText || <>Pioneering precision with AI-driven solutions. We embrace tomorrow's challenges with today's cutting-edge technology, delivering innovation that transforms businesses globally.</>}</p>
 
             {/* Contact Info */}
             <div className="space-y-4">
@@ -178,8 +178,8 @@ const Footer = () => {
                 </div>
                 <div>
                   <div className="text-sm text-gray-400">Email</div>
-                  <a href="mailto:team@timingotech.com" className="text-white hover:text-blue-400 transition-colors">
-                    team@timingotech.com
+                  <a href={`mailto:${supportEmail}`} className="text-white hover:text-blue-400 transition-colors">
+                    {supportEmail}
                   </a>
                 </div>
               </div>

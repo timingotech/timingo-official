@@ -1,4 +1,5 @@
 import { Resend } from 'resend';
+import { recordSubmission } from '../serverlib/site-submissions.js';
 import { escapeHtml, getMailConfig } from './_security.js';
 
 export default async function handler(req, res) {
@@ -29,6 +30,7 @@ export default async function handler(req, res) {
   const safeEmail = escapeHtml(email);
 
   try {
+    await recordSubmission('subscribe', { email });
     const welcomeEmail = await resend.emails.send({
       from: `${fromName} Newsletter <${fromEmail}>`,
       to: email,

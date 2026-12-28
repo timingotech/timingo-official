@@ -1,9 +1,12 @@
+import { useSiteContent } from '../siteContent';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { Brain, Smartphone, Cloud, Database, Shield, Globe, ArrowRight, CheckCircle, Users, Target, Zap, Code, Award, TrendingUp, ChevronRight, Mail, Phone, X } from 'lucide-react';
 
 const Services = () => {
+  const supportEmail = useSiteContent().supportEmail || 'team@timingotech.com';
+  const cmsPage = useSiteContent().pages?.['services'] || {};
   const [activeService, setActiveService] = useState(null);
   const navigate = useNavigate();
 
@@ -32,7 +35,7 @@ const Services = () => {
   };
 
   const handleEmailClick = () => {
-    window.location.href = 'mailto:team@timingotech.com';
+    window.location.href = `mailto:${supportEmail}`;
   };
 
   const handlePhoneClick = () => {
@@ -267,13 +270,13 @@ const Services = () => {
       <section className="py-20 px-6 bg-gradient-to-br from-blue-900 via-purple-900 to-slate-900 text-white">
         <div className="max-w-7xl mx-auto text-center">
           <div className="">
-            <h1 className="text-5xl lg:text-6xl font-bold mb-6">
+            <h1 className="text-5xl lg:text-6xl font-bold mb-6">{cmsPage.title || <>
               Our Core <span className="bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">Services</span>
-            </h1>
-            <p className="text-xl text-gray-300 max-w-4xl mx-auto mb-8">
+            </>}</h1>
+            <p className="text-xl text-gray-300 max-w-4xl mx-auto mb-8">{cmsPage.description || <>
               Comprehensive technology solutions designed to accelerate your digital transformation 
               and drive innovation across every aspect of your business.
-            </p>
+            </>}</p>
             <div className="flex flex-wrap justify-center gap-4">
               <button 
                 onClick={() => handleNavigation('/contact')}
@@ -534,7 +537,7 @@ const Services = () => {
               className="px-8 py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg font-semibold hover:from-blue-700 hover:to-purple-700 transition-all duration-300 flex items-center justify-center gap-2"
             >
               <Mail className="w-5 h-5" />
-              team@timingotech.com
+              {supportEmail}
             </button>
             
             <button

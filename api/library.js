@@ -1,4 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
+import { DEFAULT_SETTINGS, loadSettings, isAdmin, ownerEmails } from '../serverlib/library-config.js';
+import adminHandler from '../serverlib/library-admin.js';
 
 // Best-effort warm-instance throttle; OTP validity and one-time use are enforced by Supabase.
 const requests = new Map();
@@ -10,13 +12,22 @@ export default async function handler(req, res) {
   const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
   try {
     const body = req.body || {};
+    if (req.method === 'GET' && req.query?.view === 'settings') {
+      const settings = await loadSettings(db);
+      return res.status(200).json({ settings: Object.fromEntries(Object.keys(DEFAULT_SETTINGS).map(key => [key, settings[key]])) });
+    }
     if (req.method === 'POST') {
       const { action, email, name, consent, updates, mode, code } = body;
       if (!['request-code', 'verify-code'].includes(action)) return res.status(400).json({ error: 'Refresh this page to use email-code sign in.' });
       if (typeof email !== 'string' || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return res.status(400).json({ error: 'Enter a valid email address.' });
-      if (!['signup', 'login'].includes(mode)) return res.status(400).json({ error: 'Choose create account or sign in.' });
+      if (!['signup', 'login', 'admin'].includes(mode)) return res.status(400).json({ error: 'Choose create account or sign in.' });
       if (mode === 'signup' && (typeof name !== 'string' || !name.trim() || name.length > 100 || consent !== true)) return res.status(400).json({ error: 'Enter your name and accept account data storage.' });
       const address = email.trim().toLowerCase();
+      if (action === 'request-code' && mode !== 'admin') {
+        const settings = await loadSettings(db);
+        if (!settings.libraryEnabled) return res.status(503).json({ error: 'The library is temporarily paused. Please return later.' });
+        if (mode === 'signup' && !settings.signupEnabled) return res.status(403).json({ error: 'New registrations are currently paused. Existing readers can sign in.' });
+      }
       if (action === 'request-code') {
         if (!process.env.RESEND_API_KEY) return res.status(503).json({ error: 'Email delivery is unavailable. Please contact team@timingotech.com.' });
         const now = Date.now();
@@ -25,10 +36,16 @@ export default async function handler(req, res) {
         if (requests.size > 10000) return res.status(429).json({ error: 'Please try again in a minute.' });
         requests.set(address, now);
         const generated = await db.auth.admin.generateLink({ type: 'magiclink', email: address });
+        if (generated.data?.user?.app_metadata?.library_suspended === true) { requests.delete(address); return res.status(403).json({ error: 'This account is suspended. Please contact support.' }); }
+        if (mode === 'admin' && !ownerEmails().includes(address) && !isAdmin(generated.data?.user)) { requests.delete(address); return res.status(403).json({ error: 'Administrator access is required.' }); }
         const otp = generated.data?.properties?.email_otp;
         if (generated.error || typeof otp !== 'string' || !/^\d{6,10}$/.test(otp)) {
           requests.delete(address);
           return res.status(503).json({ error: 'We could not prepare your sign-in code. Please try again shortly.' });
+        }
+        if (generated.data.user?.id && !generated.data.user.app_metadata?.library_requested) {
+          const marked = await db.auth.admin.updateUserById(generated.data.user.id, { app_metadata: { ...generated.data.user.app_metadata, library_requested: true } });
+          if (marked.error) throw marked.error;
         }
         let sent;
         try {
@@ -54,6 +71,13 @@ export default async function handler(req, res) {
       if (typeof code !== 'string' || !/^\d{6,10}$/.test(code.trim())) return res.status(400).json({ error: 'Enter the complete code from your email.' });
       const verified = await db.auth.verifyOtp({ email: address, token: code.trim(), type: 'email' });
       if (verified.error || !verified.data.session || !verified.data.user) return res.status(400).json({ error: 'That code is incorrect or expired. Use the latest email, or request a new code.' });
+      if (verified.data.user.app_metadata?.library_suspended === true) return res.status(403).json({ error: 'This account is suspended. Please contact support.' });
+      if (mode === 'admin') {
+        if (!isAdmin(verified.data.user)) return res.status(403).json({ error: 'Administrator access is required.' });
+        return res.status(200).json({ token: verified.data.session.access_token });
+      }
+      const settings = await loadSettings(db);
+      if (!settings.libraryEnabled || (mode === 'signup' && !settings.signupEnabled)) return res.status(403).json({ error: 'Library registration or access is currently paused.' });
       if (mode === 'signup') {
         const saved = await db.auth.admin.updateUserById(verified.data.user.id, { user_metadata: { full_name: name.trim(), library_member: true, data_consent_at: new Date().toISOString(), consent_version: '2026-12-28', marketing_consent: updates === true } });
         if (saved.error) throw saved.error;
@@ -66,19 +90,19 @@ export default async function handler(req, res) {
     if (!token) return res.status(401).json({ error: 'Please sign in to continue.' });
     const { data: { user }, error } = await db.auth.getUser(token);
     if (error || !user) return res.status(401).json({ error: 'Your session has expired. Please sign in again.' });
-    if (req.method === 'DELETE') {
-      const result = await db.auth.admin.deleteUser(user.id);
-      if (result.error) throw result.error;
-      return res.status(200).json({ ok: true });
-    }
+    if (req.query?.view === 'admin') return await adminHandler(req, res, db, user);
+    if (req.method === 'DELETE') return res.status(405).json({ error: 'Please contact support to request account deletion.' });
+    if (user.app_metadata?.library_suspended) return res.status(403).json({ error: 'This account is suspended. Please contact support.' });
+    const settings = await loadSettings(db);
+    if (!settings.libraryEnabled && !isAdmin(user)) return res.status(503).json({ error: 'The library is temporarily paused. Please return later.' });
     if (req.method === 'PUT') {
-      if (!Number.isInteger(body.page) || body.page < 1 || body.page > 42) return res.status(400).json({ error: 'Invalid page number.' });
+      if (!Number.isInteger(body.page) || body.page < 1 || body.page > settings.bookPages) return res.status(400).json({ error: 'Invalid page number.' });
       const result = await db.auth.admin.updateUserById(user.id, { user_metadata: { library_page: body.page, library_page_updated_at: new Date().toISOString() } });
       if (result.error) throw result.error;
       return res.status(200).json({ ok: true });
     }
     const savedPage = user.user_metadata?.library_page;
-    return res.status(200).json({ name: user.user_metadata?.full_name || 'Reader', page: Number.isInteger(savedPage) && savedPage >= 1 && savedPage <= 42 ? savedPage : 1 });
+    return res.status(200).json({ name: user.user_metadata?.full_name || 'Reader', page: Number.isInteger(savedPage) && savedPage >= 1 && savedPage <= settings.bookPages ? savedPage : 1 });
   } catch {
     return res.status(500).json({ error: 'We could not complete your library request. Please try again.' });
   }

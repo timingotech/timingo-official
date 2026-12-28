@@ -1,3 +1,4 @@
+import { useSiteContent } from '../siteContent';
 import React from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Link } from 'react-router-dom';
@@ -76,6 +77,7 @@ const platformFeatures = [
 ];
 
 const CompliCheck = () => {
+  const cmsPage = useSiteContent().pages?.['complicheck'] || {};
   return (
     <main className="min-h-screen overflow-hidden bg-slate-50 text-slate-950">
       <Helmet>
@@ -102,12 +104,12 @@ const CompliCheck = () => {
               <ShieldCheck className="h-4 w-4" />
               A TimingoTech product
             </div>
-            <h1 className="max-w-4xl text-5xl font-bold leading-[1.05] tracking-tight sm:text-6xl lg:text-7xl">
+            <h1 className="max-w-4xl text-5xl font-bold leading-[1.05] tracking-tight sm:text-6xl lg:text-7xl">{cmsPage.title || <>
               One clear record from award to handover.
-            </h1>
-            <p className="mt-7 max-w-2xl text-lg leading-8 text-slate-300 sm:text-xl">
+            </>}</h1>
+            <p className="mt-7 max-w-2xl text-lg leading-8 text-slate-300 sm:text-xl">{cmsPage.description || <>
               CompliCheck brings post-award contract records, milestones, evidence, reviews and decisions into one structured, auditable workspace.
-            </p>
+            </>}</p>
             <div className="mt-10 flex flex-col gap-4 sm:flex-row">
               <Link
                 to="/contact"

@@ -1,3 +1,4 @@
+import { useSiteContent } from '../siteContent';
 import React, { useEffect, useState, useRef } from 'react';
 import axios from 'axios';
 import { Helmet } from 'react-helmet-async';
@@ -7,6 +8,8 @@ import SereniMind from '../images/SereniMind.png'
 import Trof from '../images/Trof.png'
 
 const Home = () => {
+  const supportEmail = useSiteContent().supportEmail || 'team@timingotech.com';
+  const cmsPage = useSiteContent().pages?.['home'] || {};
   const [animateOnLoad, setAnimateOnLoad] = useState(false);
   const [currentTestimonial, setCurrentTestimonial] = useState(0);
   const [selectedProject, setSelectedProject] = useState(null);
@@ -302,14 +305,14 @@ const Home = () => {
         <div className="relative z-10 mx-auto max-w-7xl">
           <div className="grid items-center gap-12 lg:grid-cols-2">
             <div className={`animate-left ${animateOnLoad ? 'show' : ''}`}>
-              <h1 className="mb-6 text-4xl font-bold leading-tight text-white lg:text-6xl">
+              <h1 className="mb-6 text-4xl font-bold leading-tight text-white lg:text-6xl">{cmsPage.title || <>
                 Embracing the <span className="gradient-text">World's</span> Challenges,
                 <br />Leading with <span className="gradient-text">Technology</span> and <span className="gradient-text">AI</span>
-              </h1>
-              <p className="mb-8 text-xl text-gray-300 max-w-2xl">
+              </>}</h1>
+              <p className="mb-8 text-xl text-gray-300 max-w-2xl">{cmsPage.description || <>
                 We innovate with precision timing and AI to solve global challenges across industries, 
                 delivering cutting-edge solutions that transform businesses and drive digital evolution.
-              </p>
+              </>}</p>
               <div className="flex flex-wrap gap-4">
                 <Link to='/projects' className="px-8 py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg font-semibold hover:from-blue-700 hover:to-purple-700 transition-all duration-300 flex items-center gap-2">
                   Explore Our Projects <ChevronRight className="w-5 h-5" />
@@ -741,7 +744,7 @@ const Home = () => {
               <div className="animate-on-scroll bg-white/10 backdrop-blur-lg rounded-2xl p-8 border border-white/20">
                 <h3 className="text-2xl font-bold text-white mb-6">Contact Information</h3>
                 <div className="space-y-4 text-gray-300">
-                  <div>Email: team@timingotech.com</div>
+                  <div>Email: {supportEmail}</div>
                   <div>Phone: +234 (902) 201-3174</div>
                   <div> Mon-Sat: 9:00 AM - 6:00 PM</div>
                 </div>

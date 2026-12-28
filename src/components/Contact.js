@@ -1,9 +1,12 @@
+import { useSiteContent } from '../siteContent';
 import React, { useEffect, useState, useRef } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { ExternalLink, ArrowRight, Users, Mail, Phone, MapPin, Clock, MessageCircle, Loader2, CheckCircle } from 'lucide-react';
 import axios from "axios";
 
 const Contact = () => {
+  const supportEmail = useSiteContent().supportEmail || 'team@timingotech.com';
+  const cmsPage = useSiteContent().pages?.['contact'] || {};
   const [animateOnLoad, setAnimateOnLoad] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState(null); // 'success', 'error', or null
@@ -155,13 +158,13 @@ const sendEmail = async (e) => {
       <section className="py-20 px-6 bg-gradient-to-br from-blue-900 via-purple-900 to-slate-900">
         <div className="max-w-7xl mx-auto text-center">
           <div className={`${animateOnLoad ? 'show' : ''}`}>
-            <h1 className="text-5xl lg:text-6xl font-bold text-white mb-6">
+            <h1 className="text-5xl lg:text-6xl font-bold text-white mb-6">{cmsPage.title || <>
               Contact <span className="gradient-text">Us</span>
-            </h1>
-            <p className="text-xl text-white max-w-3xl mx-auto mb-8">
+            </>}</h1>
+            <p className="text-xl text-white max-w-3xl mx-auto mb-8">{cmsPage.description || <>
               Ready to transform your business with cutting-edge AI solutions? Let's discuss your project 
               and explore how we can help you achieve your goals.
-            </p>
+            </>}</p>
             <div className="flex flex-wrap justify-center gap-4">
               <a 
                 href="#contact-form" 
@@ -201,10 +204,10 @@ const sendEmail = async (e) => {
                     <h3 className="text-xl font-semibold text-gray-900 mb-2">Email Us</h3>
                     <p className="text-gray-600 mb-2">Get detailed responses to your inquiries</p>
                     <a 
-                      href="mailto:team@timingotech.com" 
+                      href={`mailto:${supportEmail}`}
                       className="text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-2"
                     >
-                      team@timingotech.com
+                      {supportEmail}
                       <ExternalLink className="w-4 h-4" />
                     </a>
                   </div>
@@ -489,7 +492,7 @@ const sendEmail = async (e) => {
           
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <a 
-              href="mailto:team@timingotech.com"
+              href={`mailto:${supportEmail}`}
               className="px-8 py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg font-semibold hover:from-blue-700 hover:to-purple-700 transition-all duration-300 flex items-center justify-center gap-2"
             >
               <Mail className="w-5 h-5" />

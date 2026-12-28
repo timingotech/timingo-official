@@ -1,8 +1,10 @@
+import { useSiteContent, SITE_PAGES } from '../siteContent';
 import { useState, useEffect } from 'react';
 import { Menu, X, ChevronDown, Code, Rocket, Users, ShieldCheck, Workflow } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TimingoTechlogo from '../images/TimingoTech.png';
 const Navbar = () => {
+  const site = useSiteContent();
   const [showMenu, setShowMenu] = useState(false);
   const [showServices, setShowServices] = useState(false);
   const [showProducts, setShowProducts] = useState(false);
@@ -42,6 +44,7 @@ const Navbar = () => {
   ];
 
   const products = [
+    ...Object.entries(site.pages || {}).filter(([key, page]) => !SITE_PAGES[key] && page.enabled !== false).map(([key, page]) => ({ name: page.title || key, href: `/${key}`, icon: <Code className="w-4 h-4" />, desc: page.description || 'More from TimingoTech' })),
     { name: 'Digital Income Library', href: '/digital-income', icon: <Code className="w-4 h-4" />, desc: 'Read the playbook and get your workbook' },
     { name: 'CompliCheck', href: '/complicheck', icon: <ShieldCheck className="w-4 h-4" />, desc: 'Contract execution & oversight' },
     { name: 'TimingoFlow', href: '/timingoflow', icon: <Workflow className="w-4 h-4" />, desc: 'AI-powered growth system' },
@@ -58,7 +61,7 @@ const Navbar = () => {
           {/* Logo */}
           <div className="flex-shrink-0">
             <Link to="/" className="flex items-center space-x-2" onClick={closeMenu}>
-              <img src={TimingoTechlogo} alt="TimingoTech Logo" className='w-32 md:ml-0 -ml-6' />
+              <img src={site.logoUrl || TimingoTechlogo} alt="TimingoTech Logo" className='w-32 md:ml-0 -ml-6' />
             </Link>
           </div>
 

@@ -1,9 +1,12 @@
+import { useSiteContent } from '../siteContent';
 import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { ExternalLink, ArrowRight, Users, Target, Zap, Mail, Code, Globe, ChevronRight, Award } from 'lucide-react';
 
 const Project = () => {
+  const supportEmail = useSiteContent().supportEmail || 'team@timingotech.com';
+  const cmsPage = useSiteContent().pages?.['projects'] || {};
   useEffect(() => {
   }, []);
 
@@ -24,7 +27,7 @@ const Project = () => {
   }, []);
 
   const handleEmailClick = () => {
-    window.location.href = 'mailto:team@timingotech.com';
+    window.location.href = `mailto:${supportEmail}`;
   };
 
   const projects = [
@@ -198,13 +201,13 @@ const Project = () => {
       <section className="py-20 px-6  bg-gradient-to-br from-blue-900 via-purple-900 to-slate-900">
         <div className="max-w-7xl mx-auto text-center ">
           <div className="">
-            <h1 className="text-5xl lg:text-6xl font-bold text-white mb-6">
+            <h1 className="text-5xl lg:text-6xl font-bold text-white mb-6">{cmsPage.title || <>
               Discover Our <span className="gradient-text">Projects</span>
-            </h1>
-            <p className="text-xl text-white max-w-3xl mx-auto mb-8">
+            </>}</h1>
+            <p className="text-xl text-white max-w-3xl mx-auto mb-8">{cmsPage.description || <>
               Explore our portfolio of innovative solutions that are transforming industries 
               and improving lives through cutting-edge technology and AI.
-            </p>
+            </>}</p>
             <div className="flex flex-wrap justify-center gap-4">
               <Link 
                 to="/about" 

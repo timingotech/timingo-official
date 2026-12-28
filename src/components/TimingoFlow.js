@@ -1,3 +1,4 @@
+import { useSiteContent } from '../siteContent';
 import React, { useEffect, useState, useRef } from 'react';
 import { Helmet } from 'react-helmet-async';
 import axios from 'axios';
@@ -7,6 +8,7 @@ import Image2 from '../images/Image2.png';
 import Image3 from '../images/Image3.png';
 
 const TimingoFlow = () => {
+  const cmsPage = useSiteContent().pages?.['timingoflow'] || {};
   const [animateOnLoad, setAnimateOnLoad] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState(null); // 'success' | 'error' | null
@@ -299,12 +301,12 @@ const TimingoFlow = () => {
             <div className="inline-block px-4 py-2 bg-white/20 backdrop-blur-sm rounded-full text-white text-sm font-medium mb-4">
               By TimingoTech
             </div>
-            <h1 className="text-5xl md:text-7xl font-bold text-white leading-tight">
+            <h1 className="text-5xl md:text-7xl font-bold text-white leading-tight">{cmsPage.title || <>
               Get 10-30 Qualified Client Opportunities<br />Every Month With Smarter Outreach
-            </h1>
-            <p className="text-xl md:text-2xl text-white/90 max-w-3xl mx-auto leading-relaxed">
+            </>}</h1>
+            <p className="text-xl md:text-2xl text-white/90 max-w-3xl mx-auto leading-relaxed">{cmsPage.description || <>
               We find, contact, and convert businesses already needing your service, so you do not have to chase leads manually.
-            </p>
+            </>}</p>
             <p className="text-lg text-white/80 max-w-2xl mx-auto pt-2">
               Built for agencies looking to grow consistently without increasing workload.
             </p>
