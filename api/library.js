@@ -48,12 +48,14 @@ export default async function handler(req, res) {
           if (marked.error) throw marked.error;
         }
         let sent;
+        const signInPage = mode === 'admin' ? 'TimingoTech admin panel' : 'Digital Income Library';
+        const signInUrl = `https://timingotech.com/${mode === 'admin' ? 'admin' : 'digital-income'}`;
         try {
           sent = await fetch('https://api.resend.com/emails', {
             method: 'POST', headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ from: `TimingoTech <${process.env.FROM_EMAIL || 'team@timingotech.com'}>`, to: [address], subject: 'Your TimingoTech library sign-in code',
-              text: `Your TimingoTech sign-in code is: ${otp}\n\nEnter this code on the Digital Income Library page to continue. It works once. Use only the most recent code you requested. Never share this code. If you did not request it, ignore this email.\n\nhttps://timingotech.com/digital-income`,
-              html: `<div style="font-family:Arial,sans-serif;color:#34034e;max-width:480px;margin:auto;padding:32px"><h2>TimingoTech</h2><h1>Your library is one step away.</h1><p>Enter this code on the Digital Income Library page:</p><p style="font-size:32px;letter-spacing:6px;font-weight:bold;background:#f6effb;padding:20px;text-align:center">${otp}</p><p>This code works once. Use only the most recent code you requested, and never share it.</p><p>If you did not request this email, you can ignore it.</p></div>` }),
+            body: JSON.stringify({ from: `TimingoTech <${process.env.FROM_EMAIL || 'team@timingotech.com'}>`, to: [address], subject: `Your TimingoTech ${mode === 'admin' ? 'admin' : 'library'} sign-in code`,
+              text: `Your TimingoTech sign-in code is: ${otp}\n\nEnter this code on the ${signInPage} page to continue. It works once. Use only the most recent code you requested. Never share this code. If you did not request it, ignore this email.\n\n${signInUrl}`,
+              html: `<div style="font-family:Arial,sans-serif;color:#34034e;max-width:480px;margin:auto;padding:32px"><h2>TimingoTech</h2><h1>Your ${mode === 'admin' ? 'admin panel' : 'library'} is one step away.</h1><p>Enter this code on the ${signInPage} page:</p><p style="font-size:32px;letter-spacing:6px;font-weight:bold;background:#f6effb;padding:20px;text-align:center">${otp}</p><p>This code works once. Use only the most recent code you requested, and never share it.</p><p>If you did not request this email, you can ignore it.</p></div>` }),
             signal: AbortSignal.timeout(7000)
           });
         } catch {
