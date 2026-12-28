@@ -15,17 +15,19 @@ import JobFinder from './components/JobFinder';
 import Reminders from './components/Reminders';
 import CompliCheck from './components/CompliCheck';
 import NotFound from './components/NotFound';
+import DigitalLibrary from './components/DigitalLibrary';
 
 
 function App() {
   const { pathname } = useLocation();
-  const isStandaloneTool = pathname.startsWith('/reminders');
+  const isStandaloneTool = pathname.startsWith('/reminders') || pathname.startsWith('/digital-income');
 
   return (
     <div className="App">
       {!isStandaloneTool && <Navbar/>}
       <ScrollToTop />
       <Routes>
+         <Route path='/digital-income' element={<DigitalLibrary/>}/>
          <Route path='/' element={<Home/>}/>
          <Route path='/about' element={<About/>}/>
          <Route path='/services' element={<Services/>}/>

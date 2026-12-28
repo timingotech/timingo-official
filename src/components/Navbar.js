@@ -42,6 +42,7 @@ const Navbar = () => {
   ];
 
   const products = [
+    { name: 'Digital Income Library', href: '/digital-income', icon: <Code className="w-4 h-4" />, desc: 'Read the playbook and get your workbook' },
     { name: 'CompliCheck', href: '/complicheck', icon: <ShieldCheck className="w-4 h-4" />, desc: 'Contract execution & oversight' },
     { name: 'TimingoFlow', href: '/timingoflow', icon: <Workflow className="w-4 h-4" />, desc: 'AI-powered growth system' },
   ];
