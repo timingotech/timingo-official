@@ -1,5 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 
+// Best-effort warm-instance throttle; OTP validity and one-time use are enforced by Supabase.
+const requests = new Map();
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (!['GET', 'POST', 'PUT', 'DELETE'].includes(req.method)) return res.status(405).json({ error: 'Method not allowed' });
@@ -8,15 +11,56 @@ export default async function handler(req, res) {
   try {
     const body = req.body || {};
     if (req.method === 'POST') {
-      const { action, email, password, name, consent, updates } = body;
-      if (!['signup', 'login'].includes(action) || typeof email !== 'string' || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || typeof password !== 'string' || password.length < 8 || password.length > 128) return res.status(400).json({ error: 'Enter a valid email and a password of 8–128 characters.' });
-      if (action === 'signup' && (typeof name !== 'string' || !name.trim() || name.length > 100 || consent !== true)) return res.status(400).json({ error: 'Enter your name and accept account data storage.' });
-      const result = action === 'signup'
-        ? await db.auth.signUp({ email: email.trim().toLowerCase(), password, options: { data: { full_name: name.trim(), library_member: true, data_consent_at: new Date().toISOString(), consent_version: '2026-12-28', marketing_consent: updates === true } } })
-        : await db.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
-      if (result.error) return res.status(400).json({ error: action === 'login' ? 'Unable to sign in. Check your details and confirm your email if required.' : 'Unable to create this account. Try signing in, or try again later.' });
-      if (!result.data.session) return res.status(200).json({ message: 'Check your email to confirm your account, then return here to sign in.' });
-      return res.status(200).json({ token: result.data.session.access_token });
+      const { action, email, name, consent, updates, mode, code } = body;
+      if (!['request-code', 'verify-code'].includes(action)) return res.status(400).json({ error: 'Refresh this page to use email-code sign in.' });
+      if (typeof email !== 'string' || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return res.status(400).json({ error: 'Enter a valid email address.' });
+      if (!['signup', 'login'].includes(mode)) return res.status(400).json({ error: 'Choose create account or sign in.' });
+      if (mode === 'signup' && (typeof name !== 'string' || !name.trim() || name.length > 100 || consent !== true)) return res.status(400).json({ error: 'Enter your name and accept account data storage.' });
+      const address = email.trim().toLowerCase();
+      if (action === 'request-code') {
+        if (!process.env.RESEND_API_KEY) return res.status(503).json({ error: 'Email delivery is unavailable. Please contact team@timingotech.com.' });
+        const now = Date.now();
+        for (const [key, time] of requests) if (now - time > 60000) requests.delete(key);
+        if (requests.has(address)) { res.setHeader('Retry-After', '60'); return res.status(429).json({ error: 'Please wait a minute before requesting another code.' }); }
+        if (requests.size > 10000) return res.status(429).json({ error: 'Please try again in a minute.' });
+        requests.set(address, now);
+        const generated = await db.auth.admin.generateLink({ type: 'magiclink', email: address });
+        const otp = generated.data?.properties?.email_otp;
+        if (generated.error || typeof otp !== 'string' || !/^\d{6,10}$/.test(otp)) {
+          requests.delete(address);
+          return res.status(503).json({ error: 'We could not prepare your sign-in code. Please try again shortly.' });
+        }
+        let sent;
+        try {
+          sent = await fetch('https://api.resend.com/emails', {
+            method: 'POST', headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ from: `TimingoTech <${process.env.FROM_EMAIL || 'team@timingotech.com'}>`, to: [address], subject: 'Your TimingoTech library sign-in code',
+              text: `Your TimingoTech sign-in code is: ${otp}\n\nEnter this code on the Digital Income Library page to continue. It works once. Use only the most recent code you requested. Never share this code. If you did not request it, ignore this email.\n\nhttps://timingotech.com/digital-income`,
+              html: `<div style="font-family:Arial,sans-serif;color:#34034e;max-width:480px;margin:auto;padding:32px"><h2>TimingoTech</h2><h1>Your library is one step away.</h1><p>Enter this code on the Digital Income Library page:</p><p style="font-size:32px;letter-spacing:6px;font-weight:bold;background:#f6effb;padding:20px;text-align:center">${otp}</p><p>This code works once. Use only the most recent code you requested, and never share it.</p><p>If you did not request this email, you can ignore it.</p></div>` }),
+            signal: AbortSignal.timeout(7000)
+          });
+        } catch {
+          requests.delete(address);
+          return res.status(503).json({ error: 'We could not send your code. Please try again shortly.' });
+        }
+        const delivery = await sent.json().catch(() => ({}));
+        if (!sent.ok || !delivery.id) {
+          requests.delete(address);
+          console.error('library_email_send_failed', { status: sent.status, reason: delivery.name || 'provider_error' });
+          return res.status(503).json({ error: 'Email delivery is unavailable. Please contact team@timingotech.com or try again later.' });
+        }
+        return res.status(200).json({ sent: true, codeLength: otp.length, message: 'Your sign-in code has been sent. Enter it below to open your library.' });
+      }
+      if (typeof code !== 'string' || !/^\d{6,10}$/.test(code.trim())) return res.status(400).json({ error: 'Enter the complete code from your email.' });
+      const verified = await db.auth.verifyOtp({ email: address, token: code.trim(), type: 'email' });
+      if (verified.error || !verified.data.session || !verified.data.user) return res.status(400).json({ error: 'That code is incorrect or expired. Use the latest email, or request a new code.' });
+      if (mode === 'signup') {
+        const saved = await db.auth.admin.updateUserById(verified.data.user.id, { user_metadata: { full_name: name.trim(), library_member: true, data_consent_at: new Date().toISOString(), consent_version: '2026-12-28', marketing_consent: updates === true } });
+        if (saved.error) throw saved.error;
+      } else if (!verified.data.user.user_metadata?.library_member) {
+        return res.status(400).json({ error: 'Please choose Create account to add your name and accept account data storage, then request a fresh code.' });
+      }
+      return res.status(200).json({ token: verified.data.session.access_token });
     }
     const token = req.headers.authorization?.replace(/^Bearer /, '');
     if (!token) return res.status(401).json({ error: 'Please sign in to continue.' });
@@ -36,6 +80,6 @@ export default async function handler(req, res) {
     const savedPage = user.user_metadata?.library_page;
     return res.status(200).json({ name: user.user_metadata?.full_name || 'Reader', page: Number.isInteger(savedPage) && savedPage >= 1 && savedPage <= 42 ? savedPage : 1 });
   } catch {
-    return res.status(500).json({ error: 'We could not save or load your library data. Please try again.' });
+    return res.status(500).json({ error: 'We could not complete your library request. Please try again.' });
   }
 }

@@ -2,6 +2,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "build",
   "functions": {
+    "api/library.js": { "maxDuration": 30 },
     "api/jobs.js": { "maxDuration": 30 }
   },
   "rewrites": [

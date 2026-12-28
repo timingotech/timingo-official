@@ -7,6 +7,7 @@ const source = readFileSync(new URL('../api/library.js', import.meta.url), 'utf8
 const { default: handler } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 process.env.SUPABASE_URL = 'https://example.invalid';
 process.env.SUPABASE_SERVICE_KEY = 'test-only';
+process.env.RESEND_API_KEY = 'test-only';
 async function run(method, body = {}, token) {
   const response = { statusCode: 200, setHeader() {}, status(value) { this.statusCode = value; return this; }, json(value) { this.body = value; return this; } };
   await handler({ method, body, headers: token ? { authorization: `Bearer ${token}` } : {} }, response);
@@ -21,7 +22,50 @@ test('rejects requests without a session before accessing user data', async () =
 });
 test('requires explicit consent for registration', async () => {
   globalThis.libraryTestClient = {};
-  assert.equal((await run('POST', { action: 'signup', email: 'reader@example.com', password: 'long-test-password', name: 'Reader', consent: false })).statusCode, 400);
+  assert.equal((await run('POST', { action: 'request-code', mode: 'signup', email: 'reader@example.com', name: 'Reader', consent: false })).statusCode, 400);
+});
+test('only confirms sending after the email provider accepts the code, never exposes it', async () => {
+  const originalFetch = globalThis.fetch;
+  let mail;
+  globalThis.libraryTestClient = { auth: { admin: { generateLink: async () => ({ data: { properties: { email_otp: '12345678' } } }) } } };
+  try {
+    globalThis.fetch = async (url, options) => { mail = JSON.parse(options.body); return { ok: true, json: async () => ({ id: 'test-email-id' }) }; };
+    const result = await run('POST', { action: 'request-code', mode: 'signup', email: 'code-success@example.com', name: 'Reader', consent: true });
+    assert.equal(result.statusCode, 200);
+    assert.equal(result.body.sent, true);
+    assert.equal(result.body.codeLength, 8);
+    assert.equal(JSON.stringify(result.body).includes('12345678'), false);
+    assert.ok(mail.text.includes('12345678'));
+    assert.equal((await run('POST', { action: 'request-code', mode: 'signup', email: 'code-success@example.com', name: 'Reader', consent: true })).statusCode, 429);
+  } finally { globalThis.fetch = originalFetch; }
+});
+test('returns a real error when the email provider rejects delivery', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.libraryTestClient = { auth: { admin: { generateLink: async () => ({ data: { properties: { email_otp: '12345678' } } }) } } };
+  try {
+    globalThis.fetch = async () => ({ ok: false, status: 401, json: async () => ({ name: 'invalid_api_key' }) });
+    const result = await run('POST', { action: 'request-code', mode: 'login', email: 'code-failure@example.com' });
+    assert.equal(result.statusCode, 503);
+    assert.equal(result.body.sent, undefined);
+  } finally { globalThis.fetch = originalFetch; }
+});
+test('incorrect codes do not create a session or save a profile', async () => {
+  globalThis.libraryTestClient = { auth: { verifyOtp: async () => ({ data: {}, error: new Error('Invalid code') }) } };
+  const result = await run('POST', { action: 'verify-code', mode: 'signup', email: 'wrong-code@example.com', name: 'Reader', consent: true, code: '00000000' });
+  assert.equal(result.statusCode, 400);
+  assert.equal(result.body.token, undefined);
+});
+test('valid codes create a session and save the verified profile', async () => {
+  let profile;
+  globalThis.libraryTestClient = { auth: { verifyOtp: async ({ token, type }) => {
+    assert.equal(token, '12345678'); assert.equal(type, 'email');
+    return { data: { session: { access_token: 'verified-session' }, user: { id: 'verified-reader' } } };
+  }, admin: { updateUserById: async (id, value) => { profile = { id, ...value.user_metadata }; return {}; } } } };
+  const result = await run('POST', { action: 'verify-code', mode: 'signup', email: 'valid-code@example.com', name: 'Reader', consent: true, updates: false, code: '12345678' });
+  assert.equal(result.body.token, 'verified-session');
+  assert.equal(profile.id, 'verified-reader');
+  assert.equal(profile.full_name, 'Reader');
+  assert.equal(profile.marketing_consent, false);
 });
 test('rejects an expired or invalid session', async () => {
   globalThis.libraryTestClient = { auth: { getUser: async () => ({ data: { user: null }, error: new Error('Expired') }) } };
